@@ -1,0 +1,117 @@
+{
+  "name": "Daily post via Browser Use",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 23
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -144,
+        -416
+      ],
+      "id": "abe7fd61-e13b-47f0-8975-b599b92d9d99",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "fileSelector": "/home/softeng/Documents/posts.json",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        80,
+        -416
+      ],
+      "id": "b88bd417-d68f-489d-8b72-7452061938a3",
+      "name": "Read posts.json"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst item = items[0];\nif (!item.binary) {\n  throw new Error('No file data from Read/Write Files. Check path and that the file exists.');\n}\n\nconst binKey = Object.keys(item.binary)[0];\nconst base64Data = item.binary[binKey].data;\nconst rawText = Buffer.from(base64Data, 'base64').toString('utf-8');\n\nconst posts = JSON.parse(rawText);\nif (!Array.isArray(posts) || posts.length === 0) {\n  throw new Error('posts.json must be a non-empty JSON array of { content: string }');\n}\n\n// One post per run: rotate by calendar day (same host + file = cycles through entries)\nconst dayIndex = Math.floor(Date.now() / 86400000);\nconst post = posts[dayIndex % posts.length];\nif (!post || typeof post.content !== 'string') {\n  throw new Error('Each entry must have a string \"content\" field');\n}\n\nreturn [{ json: { content: post.content } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        304,
+        -416
+      ],
+      "id": "febc995b-cb31-4675-8905-c89741133965",
+      "name": "Pick post for today"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8000/agent/run",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: $json.content }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        544,
+        -416
+      ],
+      "id": "16f59576-81cc-4cef-8696-5cb9f6d9e61a",
+      "name": "Browser Use (API)"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read posts.json",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read posts.json": {
+      "main": [
+        [
+          {
+            "node": "Pick post for today",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick post for today": {
+      "main": [
+        [
+          {
+            "node": "Browser Use (API)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "abe62b35-c2fc-4ef0-9737-03e56b3785dc",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6e3783ca99dafc8890eef1ce660b3c560cde5f9b48aab62f24bc6e3741c786f8"
+  },
+  "id": "XklaAiqtlmiMTYbG",
+  "tags": []
+}
